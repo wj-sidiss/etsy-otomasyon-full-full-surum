@@ -75,6 +75,13 @@ _APPAREL = {"shirt", "tank", "sweatshirt", "hoodie", "baby", "hat", "socks"}
 # A physical product's title must not promise a file.
 _DIGITAL_WORDS = {"printable", "digital", "download", "downloadable", "instant", "svg",
                   "png", "pdf", "jpg", "sublimation"}
+# What only a thing in a parcel is or has: a tag no file can carry ("acrylic", "free
+# shipping"), unless the listing says the word itself ("Wood Sign SVG").
+_PARCEL_WORDS = {"shipping", "ship", "shipped", "acrylic", "fabric", "cotton", "linen",
+                 "polyester", "velvet", "wood", "wooden", "metal", "ceramic", "leather", "felt",
+                 "resin", "glass", "handmade"}
+# The products a file is sold as without being named: "nursery wall art" is a printable too.
+_FILE_FAMILIES = {"digital", "wallart"}
 
 # Words that carry no search of their own: a phrase must add something besides these.
 _GENERIC = vocab.GENERIC
@@ -1369,9 +1376,33 @@ def fill_tags(tags: list[str], extra: Sequence[str]) -> int:
     return added
 
 
+def _belongs(tag: str, own: str, listing_type: str | None) -> bool:
+    """Whether a market tag can be about this kind of listing at all.
+
+    A keyword search returns every kind of product: a storybook to print came back with
+    "acrylic ornament" and "free shipping". `own` is the listing's title and tags; what
+    they say is always allowed.
+    """
+    tokens = _tokens(tag)
+    said = {_key(t) for t in _tokens(own)}
+    extra = {_key(t) for t in tokens} - said
+    if extra & {"shipping"}:
+        return False  # a promise about the parcel that only the seller can make
+    if listing_type == "physical":
+        return not extra & _DIGITAL_WORDS
+    if listing_type != "download":
+        return True  # both a file and a parcel, or not known
+    if extra & _PARCEL_WORDS:
+        return False
+    family = next((n[2] for n in reversed(_nouns(tokens))), None)
+    families = _FILE_FAMILIES | {n[2] for n in _nouns(_tokens(own))}
+    return family is None or _fits(family, families) or family == "decor"
+
+
 def suggest_additions(
     report: MarketReport | None, *, existing: Sequence[str] = (), text: Hint = None,
     title: str = "", shop: Sequence[Sequence[str]] = (), wide: Sequence[str] = (),
+    listing_type: str | None = None,
 ) -> list[tuple[str, int]]:
     """The market's tags worth adding to a listing that is already live, best first.
 
@@ -1388,7 +1419,9 @@ def suggest_additions(
       that hold no word of the listing's `title`), so a listing that has that many is
       offered none;
     - `shop` is the other listings' tags: a tag they use ranks lower, and none is offered
-      that would put SHARED_TAGS_MIN of this listing's tags on one of them.
+      that would put SHARED_TAGS_MIN of this listing's tags on one of them;
+    - `listing_type` is Etsy's: a download is offered no tag about another product or a
+      parcel, and a physical listing none that promises a file (`_belongs`).
 
     Rows are (tag, listings using it), most used first.
     """
@@ -1415,6 +1448,7 @@ def suggest_additions(
                 or all(w in _SHAPE_WORDS or vocab.stem(w) in _SHAPE_WORDS for w in words))
 
     others = [{tag_key(t) for t in tags if str(t).strip()} for tags in shop]
+    own = " ".join([title, *have])
     used: dict[str, int] = {}
     for tags in others:
         for key in tags:
@@ -1427,6 +1461,8 @@ def suggest_additions(
         if not tag or tag_key(tag) in have_keys or _clash(tag, have):
             continue
         if vocab.adhesive_claims(_tokens(tag)) - allowed:
+            continue
+        if not _belongs(tag, own, listing_type):
             continue
         ranked.append((-count * 0.6 ** used.get(tag_key(tag), 0), tag, count))
     room = max(0, GENERIC_SLOTS - sum(1 for t in have if generic(t)))

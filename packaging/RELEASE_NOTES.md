@@ -1,3 +1,11 @@
+**0.7.1 fixes what you reported.** Searches (SEO "Fix" and Niche Finder) no longer fail with
+"Offset exceeds the maximum allowed for anonymous requests". Digital listings are no longer marked
+"no print file". Tag suggestions for a digital listing no longer include other products or shipping.
+
+**0.7.1 bildirdiğiniz hataları düzeltir.** SEO "Düzelt" ve Niş Bulucu aramaları artık "Offset exceeds
+the maximum allowed for anonymous requests" hatası vermez. Dijital ilanlarda "Baskı dosyası yok" uyarısı
+çıkmaz. Dijital ilanın etiket önerilerinde başka ürünler ve kargo yer almaz.
+
 **0.7.0 makes wallpaper covers that sell.** In **Mockuplar**, the new **Pattern repeat**
 slider turns a room photo into a wallpaper scene: the pattern repeats across the whole wall,
 the light is adjusted to the pattern (soft and warm for dark ones, crisp for light ones), and

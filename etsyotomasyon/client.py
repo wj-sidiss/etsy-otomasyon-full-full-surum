@@ -787,13 +787,50 @@ class EtsyClient:
         self, *, keywords: str, max_items: int = 100, page_size: int = MAX_PAGE_LIMIT,
         **filters: Any
     ) -> Iterator[dict[str, Any]]:
-        """Public marketplace search. Needs the API key but no OAuth token."""
+        """Public marketplace search. Needs the API key; the OAuth token is sent when there is one.
+
+        Etsy gives an anonymous request a much smaller paging window than a signed one,
+        and answers a page past it with 400 "Offset exceeds the maximum allowed for
+        anonymous requests" (issue #14). So the stored token goes along when it can; and
+        when Etsy still refuses a later page, the pages already read are the result: a
+        sample a little shorter than asked for is better than no research at all. A
+        refusal of the first page is raised as it came.
+        """
         params = {"keywords": keywords, **filters}
-        for listing in self.paginate(
-            "/listings/active", params=params, max_items=max_items, authed=False,
+        authed = self.token is not None
+        seen = 0
+        pages = self.paginate(
+            "/listings/active", params=params, max_items=max_items, authed=authed,
             page_size=page_size, max_offset=MAX_SEARCH_OFFSET,
-        ):
-            yield unescape_listing(listing)
+        )
+        try:
+            for listing in pages:
+                seen += 1
+                yield unescape_listing(listing)
+        except AuthError:
+            if not authed or seen:
+                raise
+            # The stored token cannot be used (refresh failed): ask again as anyone may.
+            yield from self._search_anonymously(params, max_items, page_size)
+        except EtsyApiError as exc:
+            if seen and exc.status == 400 and "offset" in str(exc).lower():
+                return
+            raise
+
+    def _search_anonymously(self, params: dict[str, Any], max_items: int,
+                            page_size: int) -> Iterator[dict[str, Any]]:
+        seen = 0
+        try:
+            for listing in self.paginate(
+                "/listings/active", params=params, max_items=max_items, authed=False,
+                page_size=page_size, max_offset=MAX_SEARCH_OFFSET,
+            ):
+                seen += 1
+                yield unescape_listing(listing)
+        except EtsyApiError as exc:
+            if seen and exc.status == 400 and "offset" in str(exc).lower():
+                return
+            raise
 
 
 def _count(payload: Any) -> int:

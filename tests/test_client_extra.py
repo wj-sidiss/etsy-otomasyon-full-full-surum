@@ -400,6 +400,48 @@ def test_only_the_marketplace_search_stops_at_its_window(monkeypatch):
     assert len(found) == client_mod.MAX_SEARCH_OFFSET and max(served) < client_mod.MAX_SEARCH_OFFSET
 
 
+def _offset_refusing(window):
+    """A search that refuses a page past `window`, the way Etsy does for an anonymous request."""
+    sent = []
+
+    def handler(request):
+        q = query(request)
+        offset, limit = int(q["offset"]), int(q["limit"])
+        sent.append((offset, request.headers.get("authorization")))
+        if offset >= window:
+            return httpx.Response(400, json={
+                "error": "Offset exceeds the maximum allowed for anonymous requests."})
+        rows = [{"n": i} for i in range(offset, offset + limit)]
+        return httpx.Response(200, json={"count": 5000, "results": rows})
+
+    return handler, sent
+
+
+def test_the_search_sends_the_stored_token_when_there_is_one(monkeypatch):
+    monkeypatch.setattr(client_mod.RateLimiter, "acquire", lambda self: None)
+    handler, sent = _offset_refusing(10_000)
+    client = make_client(handler)
+    assert len(list(client.search_active_listings(keywords="mug", max_items=150))) == 150
+    assert sent and all(auth_header and auth_header.startswith("Bearer ") for _, auth_header in sent)
+
+
+def test_a_search_page_refused_past_the_window_keeps_the_pages_already_read(monkeypatch):
+    monkeypatch.setattr(client_mod.RateLimiter, "acquire", lambda self: None)
+    handler, sent = _offset_refusing(100)
+    client = make_client(handler)
+    found = list(client.search_active_listings(keywords="mug", max_items=300))
+    assert len(found) == 100  # the first page; the second was refused, and the sample is that short
+    assert [offset for offset, _ in sent] == [0, 100]
+
+
+def test_a_search_whose_first_page_is_refused_still_raises(monkeypatch):
+    monkeypatch.setattr(client_mod.RateLimiter, "acquire", lambda self: None)
+    handler, _ = _offset_refusing(0)
+    client = make_client(handler)
+    with pytest.raises(client_mod.EtsyApiError):
+        list(client.search_active_listings(keywords="mug", max_items=100))
+
+
 def test_a_401_is_sent_again_with_the_new_token_even_under_one_attempt(monkeypatch):
     def refresh(token, config):
         return auth.Token("1.new", "1.refresh2", time.time() + 3600, token.scopes)

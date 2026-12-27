@@ -1188,6 +1188,7 @@ def seo_suggest(
             listing.get("title") or "", listing.get("tags") or [],
             listing.get("description") or "", listing.get("materials") or [],
         ),
+        listing_type=listing.get("listing_type"),
     )
     suggestions = seo_mod.suggest_tags(
         report, existing=listing.get("tags") or [], candidates=[tag for tag, _n in chosen]

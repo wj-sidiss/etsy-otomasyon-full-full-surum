@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-27
+
+### Fixed
+
+- **Every digital listing was marked "Baskı dosyası yok"** (no print file). The app read the
+  listing's kind from `type`, but Etsy answers with `listing_type`, so a download looked
+  like a product to print. Etsy delivers a download itself: it no longer asks for a print file.
+- **Tag suggestions about another product.** A keyword search returns every kind of listing,
+  so a storybook to print was offered "acrylic ornament" and "free shipping". A download is no
+  longer offered tags about a parcel or another product, a physical listing none that promises a
+  file, and nobody "free shipping", unless the listing says so itself.
+- **Search failed with "Offset exceeds the maximum allowed for anonymous requests"** (#14)
+  while drafts were created fine. The marketplace search was always sent without the
+  shop's OAuth token, and Etsy gives an anonymous request a much smaller paging window.
+  The stored token now goes with the search when there is one (and if it cannot be used,
+  the search is asked anonymously, as before). When Etsy still refuses a later page, the
+  pages already read are the sample, a little shorter, instead of an error; a refusal of
+  the first page is still raised.
+- A cell holding a number that is not a number ("nan", "inf", "1e400") is now a
+  validation error instead of a crash. `float()` reads those as numbers, but
+  `int(nan)` raises ValueError and `int(inf)` OverflowError, and neither was a
+  validation error, so one malformed cell took the whole batch down with a traceback
+  rather than failing its own row — in `listings push`, in `orders ship` and in the
+  app's order import. A price of "nan" also reached Etsy as `{"price": NaN}`, which
+  is not valid JSON; the local check that catches every other nonsense price now
+  catches it too.
+
 ## [0.7.0] — 2026-11-25
 
 ### Added
@@ -715,7 +742,8 @@ Recorded here and in the code so nobody has to re-derive them:
 - There is no idempotency key, so non-idempotent writes are never retried on a timeout
   or a 5xx — a repeat would mean a duplicate listing, or a second email to a buyer.
 
-[Unreleased]: https://github.com/wj-sidiss/etsy-otomasyon-full-full-surum/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/wj-sidiss/etsy-otomasyon-full-full-surum/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/wj-sidiss/etsy-otomasyon-full-full-surum/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wj-sidiss/etsy-otomasyon-full-full-surum/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wj-sidiss/etsy-otomasyon-full-full-surum/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wj-sidiss/etsy-otomasyon-full-full-surum/compare/v0.5.0...v0.5.1

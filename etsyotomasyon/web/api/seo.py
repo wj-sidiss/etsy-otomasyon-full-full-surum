@@ -650,6 +650,7 @@ def _suggestions(ctx: AppContext, listing: dict[str, Any],
     return generate.suggest_additions(
         report, existing=_tags(listing), text=text, title=str(listing.get("title") or ""),
         shop=_shop_tags(ctx, listing_id), wide=wide,
+        listing_type=listing.get("listing_type"),
     )
 
 

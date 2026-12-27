@@ -412,6 +412,30 @@ def test_suggestions_never_add_a_fourth_generic_tag_or_a_seventh_shared_one():
     assert "fig mural" not in capped and "fig wallpaper" in capped
 
 
+def test_a_download_is_not_offered_tags_about_a_parcel_or_another_product():
+    report = _report([("free shipping", 60), ("acrylic ornament", 50), ("fabric panel", 45),
+                      ("kids tshirt", 44), ("bedtime story", 40), ("printable book", 38),
+                      ("nursery wall art", 30), ("digital download", 25), ("kids room decor", 20)])
+    title = "Printable Bear Storybook PDF"
+    got = [t for t, _n in generate.suggest_additions(
+        report, title=title, listing_type="download")]
+    assert not {"free shipping", "acrylic ornament", "fabric panel", "kids tshirt"} & set(got)
+    assert {"bedtime story", "printable book", "nursery wall art"} <= set(got)
+    # What the listing itself says is its own to use.
+    named = [t for t, _n in generate.suggest_additions(
+        report, title="Acrylic Ornament SVG", listing_type="download")]
+    assert "acrylic ornament" in named
+
+
+def test_a_physical_listing_is_not_offered_a_file():
+    report = _report([("printable wall art", 60), ("bear svg", 50), ("bear mug", 40)])
+    got = [t for t, _n in generate.suggest_additions(
+        report, title="Bear Coffee Mug", listing_type="physical")]
+    assert got == ["bear mug"]
+    # Of an unknown kind (an older cached listing): as before.
+    assert "bear svg" in [t for t, _n in generate.suggest_additions(report, title="Bear Coffee Mug")]
+
+
 # --- the words ------------------------------------------------------------------------------------
 
 

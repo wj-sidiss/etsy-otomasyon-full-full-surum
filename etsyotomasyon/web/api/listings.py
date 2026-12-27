@@ -448,7 +448,8 @@ def _row(listing: dict[str, Any], paths: dict[int, str], sources: dict[int, str]
 
 
 def _download_only(listing: dict[str, Any]) -> bool:
-    return str(listing.get("type") or "") == "download"
+    # Etsy answers with `listing_type`; `type` is only what a create call sends.
+    return str(listing.get("listing_type") or listing.get("type") or "") == "download"
 
 
 def _print_ids(ctx: AppContext, entries: dict[int, tuple[str, dict[str, Any]]]) -> set[int]:

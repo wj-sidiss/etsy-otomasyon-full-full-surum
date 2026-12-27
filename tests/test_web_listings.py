@@ -728,18 +728,23 @@ def png_bytes(size=(60, 30)) -> bytes:
 
 
 def test_print_files_in_the_table_and_its_filter(web):
-    listings = [make(1), make(2), make(3), make(4, type="download")]
+    listings = [make(1), make(2), make(3), make(4, listing_type="download"),
+                make(5, listing_type="physical")]
     Shop(web, listings)
     root = history(web, {"retro-mountain-sunset.png": {"status": "ok", "listing_id": 1000001}})
     # A draft etsyotomasyon made before print files: its design is still in 2-PRODUCTS.
     Image.new("RGB", (32, 32), "white").save(root / "2-PRODUCTS" / "retro-mountain-sunset.png")
     data = web.client.get("/api/listings", params={"tab": "draft", "sort": "title"}).json()
     by_id = {r["id"]: r["print_file"] for r in data["items"]}
-    assert by_id == {1000001: True, 1000002: False, 1000003: False, 1000004: None}
+    assert by_id == {1000001: True, 1000002: False, 1000003: False, 1000004: None,
+                     1000005: False}
     assert (root / "print-files" / "1000001" / "retro-mountain-sunset.png").is_file()
-    assert data["prints"] == {"missing": 2, "present": 1}
+    assert data["prints"] == {"missing": 3, "present": 1}
     missing = web.client.get("/api/listings", params={"tab": "draft", "print": "missing"}).json()
-    assert sorted(r["id"] for r in missing["items"]) == [1000002, 1000003]
+    assert sorted(r["id"] for r in missing["items"]) == [1000002, 1000003, 1000005]
+    # Etsy delivers a download itself: its page asks for no print file either.
+    detail = web.client.get("/api/listings/1000004").json()["print_files"]
+    assert detail["needed"] is False
     present = web.client.get("/api/listings", params={"tab": "draft", "print": "present"}).json()
     assert [r["id"] for r in present["items"]] == [1000001]
     bad = web.client.get("/api/listings", params={"print": "maybe"})
